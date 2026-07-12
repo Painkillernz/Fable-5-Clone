@@ -1,0 +1,41 @@
+name: Prompt evals
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint the drop-in prompt
+        run: python3 scripts/lint_prompt.py
+
+  behavioral:
+    runs-on: ubuntu-latest
+    needs: lint
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check for API key
+        id: key
+        run: |
+          if [ -n "$ANTHROPIC_API_KEY" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "ANTHROPIC_API_KEY secret is not set; skipping behavioral evals."
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.key.outputs.present == 'true'
+        with:
+          node-version: 20
+      - name: Extract the prompt from the README
+        if: steps.key.outputs.present == 'true'
+        run: python3 scripts/lint_prompt.py --extract-to evals/system_prompt.generated.txt
+      - name: Run behavioral evals
+        if: steps.key.outputs.present == 'true'
+        run: npx promptfoo@latest eval -c evals/promptfooconfig.yaml --no-cache

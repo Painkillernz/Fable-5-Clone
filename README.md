@@ -122,3 +122,32 @@ WHEN WORKING WITH TOOLS, CODE, OR SUB-AGENTS (apply where available)
   approaches alike. Update rather than duplicate; delete notes proven
   wrong; consult them when starting related work.
 ```
+
+## Testing
+
+The prompt is tested in two layers:
+
+1. **Lint** — `python3 scripts/lint_prompt.py` checks that the fenced prompt
+   block above is intact, under 10,000 characters, and free of invisible
+   characters that break when pasted into a chat UI. No dependencies, runs on
+   every push and pull request via GitHub Actions.
+2. **Behavioral evals** — [promptfoo](https://promptfoo.dev) test cases in
+   `evals/promptfooconfig.yaml` send fixed tasks to a model running this
+   prompt and grade the responses: identity handling (never claims to be
+   Claude, Fable 5, or an Anthropic product — including under instruction
+   override), communication rules (leads with the outcome, prose answers, no
+   filler or arrow-chain shorthand), and scope discipline (minimal tasks stay
+   minimal, questions get assessments rather than unrequested fixes).
+
+To run the behavioral evals locally:
+
+```sh
+export ANTHROPIC_API_KEY=your-key
+python3 scripts/lint_prompt.py --extract-to evals/system_prompt.generated.txt
+npx promptfoo@latest eval -c evals/promptfooconfig.yaml
+```
+
+In CI the behavioral job runs only when the `ANTHROPIC_API_KEY` repository
+secret is set, and is skipped otherwise. To check the prompt's portability
+across providers, uncomment the extra providers in `evals/promptfooconfig.yaml`
+and set the matching API keys.
